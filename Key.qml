@@ -11,7 +11,7 @@ Rectangle {
     property string page: "main"
     property real k: 1
     property string fontFamily: ""
-    signal triggered(var keyDef)
+    signal triggered(var keyDef, bool repeatEvent)
 
     readonly property bool fnKey: def.key !== undefined || def.action !== undefined
     readonly property bool lit: def.action === "caps" && capsOn
@@ -45,7 +45,7 @@ Rectangle {
         id: mouse
         anchors.fill: parent
         onPressed: {
-            key.triggered(key.def)
+            key.triggered(key.def, false)
             if (key.def.repeat) {
                 hold.interval = 430
                 hold.start()
@@ -59,8 +59,8 @@ Rectangle {
         id: hold
         repeat: true
         onTriggered: {
-            key.triggered(key.def)
-            interval = 65
+            key.triggered(key.def, true)
+            interval = 105
         }
     }
 }

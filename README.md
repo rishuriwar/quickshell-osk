@@ -14,7 +14,8 @@ a compact control strip, a number row, and a separate symbols page.
 - **Movable** — drag the toolbar
 - **Toggleable** — one IPC command to show or hide
 - **Theme-aware** — dark by default; theme button cycles light/dark, IPC also supports auto
-- **Hold-repeat** — hold ⌫ or space to repeat
+- **Hold-repeat** — hold ⌫ or space to repeat; repeats are throttled and skipped if injection is busy
+- **Serialized input** — one tracked ydotool client runs at a time, with a bounded queue and timeout/error reporting
 - US layout
 
 ## Requirements
@@ -118,7 +119,9 @@ QuickShell hot-reloads on save.
 
 - **Nothing appears** — run `qs -p …` in a terminal and read the QML errors.
 - **Keys don't type** — check `command -v ydotool`, verify its daemon and `/dev/uinput`
-  permissions, then test `ydotool type hello` in a terminal.
+  permissions, then test `ydotool type hello` and `ydotool key 28` in a terminal. Failed or
+  stalled OSK injections are logged by QuickShell; a notification is shown once per failure
+  streak.
 - **Brightness or sound slider has no effect** — verify `brightnessctl` can control a backlight
   and `wpctl` can reach the default PipeWire sink from your user session.
 - **Wrong characters come out** — `ydotool type` depends on your active keyboard layout; use
