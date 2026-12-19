@@ -12,7 +12,7 @@ ShellRoot {
 
     property bool shown: false
     property string themeMode: "dark"
-    property real k: 1.0
+    property real k: 0.69
     property string fontFamily: "Outfit"
     property bool capsOn: false
     property string page: "main"
@@ -33,8 +33,8 @@ ShellRoot {
     readonly property bool dark: themeMode === "dark" || (themeMode === "auto" && autoDark)
     readonly property real screenW: panel.screen ? panel.screen.width : 1280
     readonly property real screenH: panel.screen ? panel.screen.height : 900
-    // The base layout is capped at about 1296 × 800 px; k scales it from
-    // roughly 894 × 552 px to that maximum on large displays.
+    // k scales the layout from about 447 × 276 px to 894 × 552 px on large
+    // displays; the dimensions automatically fit smaller screens.
     readonly property real uW: Math.max(24, Math.min(112.35,
         Math.min(screenW / 11.53, (screenH - 30) / 7.12))) * k
     readonly property real uH: 1.18 * uW
@@ -225,7 +225,7 @@ ShellRoot {
         function hide(): void { root.shown = false }
         function setTheme(mode: string): void { root.themeMode = mode; if (mode === "auto") root.probeTheme() }
         function getTheme(): string { return root.themeMode }
-        function setSize(s: real): void { root.k = root.clamp(s, 0.69, 1.0) }
+        function setSize(s: real): void { root.k = root.clamp(s, 0.345, 0.69) }
     }
 
     Process {
@@ -499,7 +499,7 @@ ShellRoot {
                     if (!pressed) return
                     var dx = m.x - lx, dy = ly - m.y
                     lx = m.x; ly = m.y
-                    root.k = root.clamp(root.k + (dx + dy) / 420, 0.69, 1.0)
+                    root.k = root.clamp(root.k + (dx + dy) / 420, 0.345, 0.69)
                     root.posX = Math.min(root.posX, Math.max(0, panel.screen.width - root.winW))
                     root.posY = Math.min(root.posY, Math.max(0, panel.screen.height - root.winH))
                 }
