@@ -10,7 +10,7 @@ a compact control strip, a number row, and a separate symbols page.
   [`ydotool`](https://github.com/ReimuNotMoe/ydotool)
 - **No Shift chords for text** — uppercase and punctuation are sent as literal characters;
   the ⇧ key toggles direct uppercase output for letters
-- **Resizable** — drag the bottom-right corner (about 894×552 to 1296×800 px on large displays; auto-fits smaller screens)
+- **Resizable** — drag the bottom-right corner (about 447×276 to 894×552 px on large displays; auto-fits smaller screens)
 - **Movable** — drag the toolbar
 - **Toggleable** — one IPC command to show or hide
 - **Theme-aware** — dark by default; theme button cycles light/dark, IPC also supports auto
@@ -93,7 +93,7 @@ qs -p ~/.config/quickshell/quickshell-osk ipc call osk <function>
 | `show` / `hide` | explicit visibility |
 | `setTheme auto\|light\|dark` | set theme mode (`auto` follows desktop preference) |
 | `getTheme` | returns current mode |
-| `setSize 1.0` | set scale (0.69–1.0) |
+| `setSize 0.69` | set scale (0.345–0.69) |
 
 List everything: `qs -p ~/.config/quickshell/quickshell-osk ipc show`
 
