@@ -12,13 +12,13 @@ ShellRoot {
 
     property bool shown: false
     property string themeMode: "dark"
-    property real k: 0.69
+    property real k: 0.37
     property string fontFamily: "Outfit"
     property string iconFontFamily: "Symbols Nerd Font Mono"
     property var toolbarActions: [
         { icon: "󰈹", script: "" },
         { icon: "󰆍", script: "" },
-        { icon: "󰍛", script: "" }
+        { icon: "                         󰌏", script: "~/scripts/osk.sh" }
     ]
     property bool capsOn: false
     property string page: "main"

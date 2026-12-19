@@ -28,10 +28,10 @@ var main = [
      C("6", "6"), C("7", "7"), C("8", "8"), C("9", "9"), C("0", "0")],
     [L("q"), L("w"), L("e"), L("r"), L("t"), L("y"), L("u"), L("i"), L("o"), L("p")],
     [L("a"), L("s"), L("d"), L("f"), L("g"), L("h"), L("j"), L("k"), L("l")],
-    [A("⇧", "caps", { units: 1.5 }), L("z"), L("x"), L("c"), L("v"), L("b"), L("n"), L("m"),
-     S("⌫", "BackSpace", { units: 1.5, repeat: true })],
-    [A("?!#", "page", { units: 1.5 }), C(",", ",", { units: 0.9 }), C(".", ".", { units: 0.9 }),
-     C("", " ", { units: 4.52, repeat: true }), C("?", "?", { units: 0.9 }), S("↵", "Return", { units: 1.5 })]
+    [A(" ", "caps", { units: 1.5 }), L("z"), L("x"), L("c"), L("v"), L("b"), L("n"), L("m"),
+     S("󰁮", "BackSpace", { units: 1.5, repeat: true })],
+    [A("󱔁 ", "page", { units: 1.5 }), C(",", ",", { units: 0.9 }), C(".", ".", { units: 0.9 }),
+     C("", " ", { units: 4.52, repeat: true }), C("?", "?", { units: 0.9 }), S("󰌑", "Return", { units: 1.5 })]
 ]
 
 var symbols = [
@@ -43,6 +43,6 @@ var symbols = [
      C('"', '"'), C(",", ","), C(".", "."), C("/", "/")],
     [S("Esc", "Escape", { units: 1.5 }), S("Tab", "Tab", { units: 1.5 }),
      S("←", "Left"), S("↑", "Up"), S("↓", "Down"), S("→", "Right")],
-    [A("ABC", "page", { units: 1.5 }), C(",", ",", { units: 0.9 }), C(".", ".", { units: 0.9 }),
-     C("", " ", { units: 5.42, repeat: true }), S("↵", "Return", { units: 1.5 })]
+    [A("󱀍 ", "page", { units: 1.5 }), C(",", ",", { units: 0.9 }), C(".", ".", { units: 0.9 }),
+     C("", " ", { units: 5.42, repeat: true }), S("󰌑", "Return", { units: 1.5 })]
 ]
