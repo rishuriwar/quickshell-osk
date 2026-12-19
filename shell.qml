@@ -33,10 +33,12 @@ ShellRoot {
     readonly property bool dark: themeMode === "dark" || (themeMode === "auto" && autoDark)
     readonly property real screenW: panel.screen ? panel.screen.width : 1280
     readonly property real screenH: panel.screen ? panel.screen.height : 900
-    readonly property real uW: Math.max(24, Math.min(132,
-        Math.min(screenW * 0.082, (screenH - 60) / 8.1))) * k
+    // The base layout is capped at about 1296 × 800 px; k scales it from
+    // roughly 894 × 552 px to that maximum on large displays.
+    readonly property real uW: Math.max(24, Math.min(112.35,
+        Math.min(screenW / 11.53, (screenH - 30) / 7.12))) * k
     readonly property real uH: 1.18 * uW
-    readonly property real g: 0.055 * uW
+    readonly property real g: 0.15 * uW
     readonly property real p: 0.09 * uW
     readonly property real hh: 0.64 * uW
     readonly property real rg: 0.075 * uW
@@ -48,16 +50,16 @@ ShellRoot {
 
     QtObject {
         id: darkPal
-        readonly property color panel: "#20202a"
-        readonly property color key: "#2b2b37"
-        readonly property color keyFn: "#30303d"
-        readonly property color keyActive: "#49405f"
-        readonly property color keyBorder: "#373744"
-        readonly property color label: "#e6e2f3"
-        readonly property color dim: "#b5a4ed"
-        readonly property color accent: "#b49af4"
-        readonly property color track: "#393744"
-        readonly property color frame: "#34333f"
+        readonly property color panel: "#111111"
+        readonly property color key: "#1c1c1c"
+        readonly property color keyFn: "#252525"
+        readonly property color keyActive: "#383838"
+        readonly property color keyBorder: "#111111"
+        readonly property color label: "#FFE2F3"
+        readonly property color dim: "#888888"
+        readonly property color accent: "#FFE2F3"
+        readonly property color track: "#292929"
+        readonly property color frame: "#222222"
     }
 
     QtObject {
@@ -223,7 +225,7 @@ ShellRoot {
         function hide(): void { root.shown = false }
         function setTheme(mode: string): void { root.themeMode = mode; if (mode === "auto") root.probeTheme() }
         function getTheme(): string { return root.themeMode }
-        function setSize(s: real): void { root.k = root.clamp(s, 0.5, 1.5) }
+        function setSize(s: real): void { root.k = root.clamp(s, 0.69, 1.0) }
     }
 
     Process {
@@ -497,7 +499,7 @@ ShellRoot {
                     if (!pressed) return
                     var dx = m.x - lx, dy = ly - m.y
                     lx = m.x; ly = m.y
-                    root.k = root.clamp(root.k + (dx + dy) / 420, 0.5, 1.5)
+                    root.k = root.clamp(root.k + (dx + dy) / 420, 0.69, 1.0)
                     root.posX = Math.min(root.posX, Math.max(0, panel.screen.width - root.winW))
                     root.posY = Math.min(root.posY, Math.max(0, panel.screen.height - root.winH))
                 }
