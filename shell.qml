@@ -24,6 +24,11 @@ ShellRoot {
     property real volume: 0.62
     property bool playing: false
     property bool keyboardCollapsed: false
+    property var inputQueue: []
+    property bool inputBusy: false
+    property bool inputTimedOut: false
+    property bool inputFailureActive: false
+    readonly property int maxInputQueue: 128
 
     readonly property bool dark: themeMode === "dark" || (themeMode === "auto" && autoDark)
     readonly property real screenW: panel.screen ? panel.screen.width : 1280
@@ -71,7 +76,72 @@ ShellRoot {
 
     function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)) }
 
-    function sendKey(d) {
+    function enqueueInput(command, repeatEvent) {
+        // Repeat is best-effort: never build a backlog while a client is slow.
+        if (repeatEvent) {
+            if (inputBusy || inputQueue.length > 0) return
+        }
+
+        if (inputQueue.length >= maxInputQueue) {
+            if (repeatEvent) return
+            var repeatIndex = -1
+            for (var i = 0; i < inputQueue.length; ++i) {
+                if (inputQueue[i].repeat) {
+                    repeatIndex = i
+                    break
+                }
+            }
+            if (repeatIndex >= 0) inputQueue.splice(repeatIndex, 1)
+            else {
+                console.warn("OSK input queue is full; dropping an input event")
+                return
+            }
+        }
+
+        inputQueue.push({ command: command, repeat: repeatEvent === true })
+        dispatchNextInput()
+    }
+
+    function dispatchNextInput() {
+        if (inputBusy || injector.running || inputQueue.length === 0) return
+        var request = inputQueue.shift()
+        inputBusy = true
+        inputTimedOut = false
+        injector.command = request.command
+        injector.running = true
+        inputWatchdog.restart()
+    }
+
+    function finishInput(exitCode) {
+        if (!inputBusy) return
+        inputWatchdog.stop()
+        inputKillTimer.stop()
+        inputBusy = false
+
+        if (inputTimedOut) {
+            inputQueue = [] // discard stale keystrokes after a stalled client
+            reportInputFailure("ydotool client timed out")
+        } else if (exitCode !== 0) {
+            inputQueue = [] // don't replay buffered input after a backend failure
+            var detail = (injectorStderr.text || "").trim()
+            reportInputFailure("ydotool exited with status " + exitCode
+                               + (detail.length ? ": " + detail : ""))
+        } else {
+            inputFailureActive = false
+        }
+
+        dispatchNextInput()
+    }
+
+    function reportInputFailure(message) {
+        if (inputFailureActive) return
+        inputFailureActive = true
+        console.warn("OSK input injection failed: " + message)
+        inputAlert.command = ["notify-send", "On-screen keyboard", message]
+        inputAlert.startDetached()
+    }
+
+    function sendKey(d, repeatEvent) {
         if (d.action === "caps") {
             capsOn = !capsOn
             return
@@ -87,10 +157,8 @@ ShellRoot {
                 "Left": 105, "Up": 103, "Down": 108, "Right": 106
             }
             var code = codes[d.key]
-            if (code !== undefined) {
-                injector.command = ["ydotool", "key", String(code)]
-                injector.startDetached()
-            }
+            if (code !== undefined)
+                enqueueInput(["ydotool", "key", String(code)], repeatEvent)
             return
         }
 
@@ -98,14 +166,12 @@ ShellRoot {
             var literal = d.text
             if (capsOn && literal.length === 1 && literal >= "a" && literal <= "z")
                 literal = literal.toUpperCase()
-            injector.command = ["ydotool", "type", "--key-delay", "0", literal]
-            injector.startDetached()
+            enqueueInput(["ydotool", "type", "--key-delay", "0", literal], repeatEvent)
         }
     }
 
     function sendMedia(code) {
-        mediaInjector.command = ["ydotool", "key", String(code)]
-        mediaInjector.startDetached()
+        enqueueInput(["ydotool", "key", String(code)], false)
     }
 
     function updateBrightness(value) {
@@ -160,10 +226,42 @@ ShellRoot {
         function setSize(s: real): void { root.k = root.clamp(s, 0.5, 1.5) }
     }
 
-    Process { id: injector }
-    Process { id: mediaInjector }
+    Process {
+        id: injector
+        stderr: StdioCollector { id: injectorStderr }
+        onExited: (exitCode, exitStatus) => root.finishInput(exitCode)
+    }
+    Process { id: inputAlert }
     Process { id: brightnessSetter }
     Process { id: volumeSetter }
+
+    Timer {
+        id: inputWatchdog
+        interval: 3000
+        repeat: false
+        onTriggered: {
+            if (!root.inputBusy) return
+            root.inputTimedOut = true
+            if (!root.inputFailureActive)
+                console.warn("OSK ydotool client timed out; terminating the stalled client")
+            if (injector.running) {
+                injector.signal(15) // SIGTERM: terminate only this client, not ydotoold
+                inputKillTimer.start()
+            } else {
+                // Covers a client that failed to start and produced no exit signal.
+                root.finishInput(-1)
+            }
+        }
+    }
+
+    Timer {
+        id: inputKillTimer
+        interval: 500
+        repeat: false
+        onTriggered: {
+            if (injector.running) injector.signal(9) // SIGKILL fallback for a stuck client
+        }
+    }
 
     Timer {
         id: brightnessTimer
@@ -381,7 +479,7 @@ ShellRoot {
                                     page: root.page
                                     width: (modelData.units || 1) * root.uW
                                     height: root.uH
-                                    onTriggered: (keyDef) => root.sendKey(keyDef)
+                                    onTriggered: (keyDef, repeatEvent) => root.sendKey(keyDef, repeatEvent)
                                 }
                             }
                         }
