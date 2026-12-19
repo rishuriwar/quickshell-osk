@@ -1,8 +1,8 @@
 # quickshell-osk
 
 A floating, bottom-docked on-screen keyboard for **Hyprland (Wayland)** built with
-[QuickShell](https://quickshell.org). It has a dark, rounded keyboard with lavender accents,
-a compact control strip, a number row, and a separate symbols page.
+[QuickShell](https://quickshell.org). It has a dark, rounded keyboard with soft pink accents,
+a compact control strip with system brightness and volume sliders, a number row, and a separate symbols page.
 
 - **Always on top** — sits on the layer-shell `Overlay` layer
 - **Never steals focus** — the app you're typing into keeps keyboard focus
@@ -16,6 +16,9 @@ a compact control strip, a number row, and a separate symbols page.
 - **Theme-aware** — dark by default; theme button cycles light/dark, IPC also supports auto
 - **Hold-repeat** — hold ⌫ or space to repeat; repeats are throttled and skipped if injection is busy
 - **Serialized input** — one tracked ydotool client runs at a time, with a bounded queue and timeout/error reporting
+- **Unfreeze control** — priority toolbar action releases key-down state for keycodes 1–255 on
+  the OSK virtual device
+- **Custom toolbar actions** — replace media controls with up to three user scripts and Nerd Font icons
 - US layout
 
 ## Requirements
@@ -29,6 +32,7 @@ sudo pacman -S quickshell ydotool brightnessctl wireplumber
   permissions for your distribution before launching the shell.
 - `brightnessctl` needs permission to control a backlight device; `wpctl` (from WirePlumber)
   controls the default PipeWire audio sink. The toolbar sliders probe the current system levels.
+- A Nerd Font is optional for the toolbar glyphs; set `iconFontFamily` to an installed Nerd Font family name
 - A US keyboard layout is recommended
 
 ## Install
@@ -75,11 +79,13 @@ bind = SUPER, K, exec, qs -p ~/.config/quickshell/quickshell-osk ipc call osk to
 | Symbols page | tap `?!#` (tap `ABC` to return) |
 | Repeat | hold ⌫ or space |
 | Theme | tap the sun/moon icon to switch dark/light |
-| Media | previous, play/pause, and next buttons send media key events |
+| Unfreeze | tap the toolbar recovery icon to release key-down state on the OSK virtual device |
+| Custom actions | configure up to three script buttons in `toolbarActions` in `shell.qml` |
 
 The toolbar brightness and volume strips control system backlight brightness through
 `brightnessctl` and the default PipeWire sink through `wpctl`. The corner chevron collapses or
-restores the key rows while keeping the toolbar available.
+restores the key rows while keeping the toolbar available. The three media buttons have been
+replaced by the unfreeze control and optional script buttons.
 
 ## IPC reference
 
@@ -113,13 +119,27 @@ QuickShell hot-reloads on save.
 - **Add a character key** — add `C("é", "é")` to a row in `Layouts.js`; the second
   argument is sent literally by `ydotool type`
 - **Add a special key** — add `S("Tab", "Tab")`; special-key names are mapped to evdev codes
-  in `sendKey()` in `shell.qml`
+  in `sendKey()` and emitted as explicit ydotool press/release pairs.
+- **Configure toolbar scripts and icons** — edit `toolbarActions` and `iconFontFamily` near the
+  top of `shell.qml`. Each non-empty `script` gets a toolbar button; its `icon` is a glyph from
+  the selected Nerd Font. Example:
+
+  ```qml
+  property string iconFontFamily: "JetBrainsMono Nerd Font"
+  property var toolbarActions: [
+      { icon: "󰈹", script: "firefox" },
+      { icon: "󰆍", script: "kitty" },
+      { icon: "󰍛", script: "notify-send 'OSK action' 'Hello'" }
+  ]
+  ```
+
+  Scripts run as `sh -c` commands in the user session. Leave `script: ""` to hide a slot.
 
 ## Troubleshooting
 
 - **Nothing appears** — run `qs -p …` in a terminal and read the QML errors.
 - **Keys don't type** — check `command -v ydotool`, verify its daemon and `/dev/uinput`
-  permissions, then test `ydotool type hello` and `ydotool key 28` in a terminal. Failed or
+  permissions, then test `ydotool type hello` and `ydotool key 28:1 28:0` in a terminal. Failed or
   stalled OSK injections are logged by QuickShell; a notification is shown once per failure
   streak.
 - **Brightness or sound slider has no effect** — verify `brightnessctl` can control a backlight

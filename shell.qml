@@ -14,6 +14,12 @@ ShellRoot {
     property string themeMode: "dark"
     property real k: 0.69
     property string fontFamily: "Outfit"
+    property string iconFontFamily: "Symbols Nerd Font Mono"
+    property var toolbarActions: [
+        { icon: "󰈹", script: "" },
+        { icon: "󰆍", script: "" },
+        { icon: "󰍛", script: "" }
+    ]
     property bool capsOn: false
     property string page: "main"
     property bool autoDark: true
@@ -22,7 +28,6 @@ ShellRoot {
     property bool posInit: false
     property real brightness: 0.82
     property real volume: 0.62
-    property bool playing: false
     property bool keyboardCollapsed: false
     property var inputQueue: []
     property bool inputBusy: false
@@ -78,7 +83,19 @@ ShellRoot {
 
     function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)) }
 
-    function enqueueInput(command, repeatEvent) {
+    function enqueueInput(command, repeatEvent, timeoutMs, recoveryEvent) {
+        // Recovery releases take priority and survive ordinary queue failures.
+        if (recoveryEvent) {
+            inputQueue = [{
+                command: command,
+                repeat: false,
+                timeoutMs: timeoutMs || 3000,
+                recovery: true
+            }]
+            dispatchNextInput()
+            return
+        }
+
         // Repeat is best-effort: never build a backlog while a client is slow.
         if (repeatEvent) {
             if (inputBusy || inputQueue.length > 0) return
@@ -100,7 +117,12 @@ ShellRoot {
             }
         }
 
-        inputQueue.push({ command: command, repeat: repeatEvent === true })
+        inputQueue.push({
+            command: command,
+            repeat: repeatEvent === true,
+            timeoutMs: timeoutMs || 3000,
+            recovery: false
+        })
         dispatchNextInput()
     }
 
@@ -111,7 +133,16 @@ ShellRoot {
         inputTimedOut = false
         injector.command = request.command
         injector.running = true
+        inputWatchdog.interval = request.timeoutMs
         inputWatchdog.restart()
+    }
+
+    function keepQueuedRecovery() {
+        var pending = []
+        for (var i = 0; i < inputQueue.length; ++i) {
+            if (inputQueue[i].recovery) pending.push(inputQueue[i])
+        }
+        inputQueue = pending
     }
 
     function finishInput(exitCode) {
@@ -121,10 +152,10 @@ ShellRoot {
         inputBusy = false
 
         if (inputTimedOut) {
-            inputQueue = [] // discard stale keystrokes after a stalled client
+            keepQueuedRecovery() // discard stale keystrokes but retain an unfreeze request
             reportInputFailure("ydotool client timed out")
         } else if (exitCode !== 0) {
-            inputQueue = [] // don't replay buffered input after a backend failure
+            keepQueuedRecovery() // don't replay buffered input after a backend failure
             var detail = (injectorStderr.text || "").trim()
             reportInputFailure("ydotool exited with status " + exitCode
                                + (detail.length ? ": " + detail : ""))
@@ -141,6 +172,12 @@ ShellRoot {
         console.warn("OSK input injection failed: " + message)
         inputAlert.command = ["notify-send", "On-screen keyboard", message]
         inputAlert.startDetached()
+    }
+
+    function keyTapCommand(code) {
+        // ydotool key requires explicit press/release states; a bare code is ignored.
+        var keyCode = String(code)
+        return ["ydotool", "key", keyCode + ":1", keyCode + ":0"]
     }
 
     function sendKey(d, repeatEvent) {
@@ -160,7 +197,7 @@ ShellRoot {
             }
             var code = codes[d.key]
             if (code !== undefined)
-                enqueueInput(["ydotool", "key", String(code)], repeatEvent)
+                enqueueInput(keyTapCommand(code), repeatEvent)
             return
         }
 
@@ -172,8 +209,19 @@ ShellRoot {
         }
     }
 
-    function sendMedia(code) {
-        enqueueInput(["ydotool", "key", String(code)], false)
+    function releaseStuckKeys() {
+        // Clear down-state from every standard keyboard key on the OSK uinput device.
+        var command = ["ydotool", "key", "--key-delay", "0"]
+        for (var code = 1; code <= 255; ++code)
+            command.push(String(code) + ":0")
+        enqueueInput(command, false, 15000, true)
+    }
+
+    function runToolbarAction(action) {
+        var script = (action && action.script ? action.script : "").trim()
+        if (!script) return
+        scriptRunner.command = ["sh", "-c", script]
+        scriptRunner.startDetached()
     }
 
     function updateBrightness(value) {
@@ -234,6 +282,7 @@ ShellRoot {
         onExited: (exitCode, exitStatus) => root.finishInput(exitCode)
     }
     Process { id: inputAlert }
+    Process { id: scriptRunner }
     Process { id: brightnessSetter }
     Process { id: volumeSetter }
 
@@ -419,15 +468,42 @@ ShellRoot {
 
                 Row {
                     z: 2
-                    anchors.centerIn: parent
-                    spacing: root.uW * 0.28
-                    anchors.horizontalCenterOffset: root.uW * 1.75
-                    Text { text: "|◀"; color: root.theme.dim; font.pixelSize: root.uW * 0.23; anchors.verticalCenter: parent.verticalCenter
-                        MouseArea { anchors.fill: parent; anchors.margins: -8; onClicked: root.sendMedia(165) } }
-                    Text { text: root.playing ? "Ⅱ" : "▶"; color: root.theme.accent; font.pixelSize: root.uW * 0.28; anchors.verticalCenter: parent.verticalCenter
-                        MouseArea { anchors.fill: parent; anchors.margins: -8; onClicked: { root.playing = !root.playing; root.sendMedia(164) } } }
-                    Text { text: "▶|"; color: root.theme.dim; font.pixelSize: root.uW * 0.23; anchors.verticalCenter: parent.verticalCenter
-                        MouseArea { anchors.fill: parent; anchors.margins: -8; onClicked: root.sendMedia(163) } }
+                    anchors.left: parent.left
+                    anchors.leftMargin: root.uW * 6.15
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: root.uW * 0.12
+
+                    Text {
+                        text: "󰜉"
+                        color: root.theme.accent
+                        font.family: root.iconFontFamily
+                        font.pixelSize: root.uW * 0.25
+                        anchors.verticalCenter: parent.verticalCenter
+                        MouseArea {
+                            anchors.fill: parent
+                            anchors.margins: -6 * root.k
+                            onClicked: root.releaseStuckKeys()
+                        }
+                    }
+
+                    Repeater {
+                        model: root.toolbarActions
+                        delegate: Text {
+                            required property var modelData
+                            readonly property string actionScript: modelData.script || ""
+                            visible: actionScript.trim().length > 0
+                            text: modelData.icon || "󰘳"
+                            color: root.theme.dim
+                            font.family: root.iconFontFamily
+                            font.pixelSize: root.uW * 0.25
+                            anchors.verticalCenter: parent.verticalCenter
+                            MouseArea {
+                                anchors.fill: parent
+                                anchors.margins: -6 * root.k
+                                onClicked: root.runToolbarAction(modelData)
+                            }
+                        }
+                    }
                 }
 
                 Rectangle { x: root.uW * 8.02; y: root.hh * 0.22; width: 1; height: root.hh * 0.56; color: root.theme.frame }
